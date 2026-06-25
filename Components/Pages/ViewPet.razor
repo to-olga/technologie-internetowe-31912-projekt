@@ -1,0 +1,180 @@
+@page "/Pet/{id:int}"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using PetHealthHistory.Data
+
+<PageTitle>Pet Details</PageTitle>
+
+@if (_pet == null)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <div class="page-header">
+        <h3>
+            <span class="icon-@_pet.PetType.ToString().ToLower()"></span>
+            @_pet.Name (@_pet.PetType.GetLabel())
+        </h3>
+        <div class="button-row">
+            <button class="btn btn-outline-primary btn-sm" @onclick='() => NavigationManager.NavigateTo($"/Pet/{_pet.Id}/Edit")'>Edit</button>
+            <button class="btn btn-outline-danger btn-sm" @onclick='() => NavigationManager.NavigateTo($"/Pet/{_pet.Id}/Delete")'>Delete</button>
+            <button class="btn btn-outline-secondary btn-sm" @onclick='() => NavigationManager.NavigateTo("/")'>Back to list</button>
+        </div>
+    </div>
+    
+    <div class="event-section">
+        <p><strong>Birth Date:</strong> @_pet.BirthDate.ToShortDateString()</p>
+        @if (!string.IsNullOrWhiteSpace(_pet.Kind))
+        {
+            <p><strong>Species/Breed:</strong> @_pet.Kind</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(_funFact))
+        {
+            <p class="text-muted"><em>Fun fact: @_funFact</em></p>
+        }
+    </div>
+    
+    <div class="section-header">
+        <h4>Health History</h4>
+        <button class="btn btn-outline-primary btn-sm" @onclick='() => NavigationManager.NavigateTo($"/Pet/{Id}/AddEvent")'>＋ Add Event</button>
+    </div>
+
+    @if (!_pet.Events.Any())
+    {
+        <p>No events recorded.</p>
+    }
+    else
+    {
+        <div class="pb-2">
+            <input type="text" class="form-control" placeholder="Search history..." @bind="_searchQuery" @bind:event="oninput" />
+        </div>
+        
+        <div class="accordion" id="petHistoryAccordion">
+            @foreach (var ev in _pet.Events.Where(e => e.Search(_searchQuery)).OrderByDescending(e => e.Date))
+            {
+                var eventId = $"event-{ev.Id}";
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#@eventId" aria-expanded="false" aria-controls="@eventId">
+                            <div class="accordion-row">
+                                <span>
+                                    @if (ev.EventType == EventType.Procedure)
+                                    {
+                                        @($"Procedure - {ev.ProcedureName}")
+                                    }
+                                    else if (ev.EventType == EventType.Visit)
+                                    {
+                                        @($"Visit - {ev.Doctor} ({ev.Clinic})")
+                                    }
+                                    else if (ev.EventType == EventType.LabTest)
+                                    {
+                                        @("Lab test")
+                                    }
+                                </span>
+                                <span class="date-badge">
+                                    @ev.Date.ToShortDateString()
+                                    <span class="action-icon" @onclick='() => NavigationManager.NavigateTo($"/Event/{ev.Id}/Edit")' @onclick:stopPropagation="true">🛠️</span>
+                                    <span class="action-icon" @onclick='() => NavigationManager.NavigateTo($"/Event/{ev.Id}/Delete")' @onclick:stopPropagation="true">🗑️</span>
+                                </span>
+                            </div>
+                        </button>
+                    </h2>
+                    <div id="@eventId" class="accordion-collapse collapse" data-bs-parent="#petHistoryAccordion">
+                        <div class="accordion-body">
+                            @if (ev.EventType == EventType.Visit || ev.EventType == EventType.Procedure)
+                            {
+                                @if (!string.IsNullOrWhiteSpace(ev.Doctor))
+                                {
+                                    <p><strong>Doctor:</strong> @ev.Doctor</p>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(ev.Clinic))
+                                {
+                                    <p><strong>Clinic:</strong> @ev.Clinic</p>
+                                }
+                                @if (ev.EventType == EventType.Procedure && !string.IsNullOrWhiteSpace(ev.ProcedureName))
+                                {
+                                    <p><strong>Procedure Name:</strong> @ev.ProcedureName</p>
+                                }
+
+                                @if (!string.IsNullOrWhiteSpace(ev.Description))
+                                {
+                                    <p>
+                                        <strong>Description:</strong><br />
+                                        @ev.Description
+                                    </p>
+                                }
+                            }
+                            else if (ev.EventType == EventType.LabTest)
+                            {
+                                @if (!string.IsNullOrWhiteSpace(ev.LabName))
+                                {
+                                    <p><strong>Laboratory:</strong> @ev.LabName</p>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(ev.OrderedBy))
+                                {
+                                    <p><strong>Ordered By:</strong> @ev.OrderedBy</p>
+                                }
+                                
+                                @if (ev.Results != null && ev.Results.Any())
+                                {
+                                    <h6>Results:</h6>
+                                    <table class="table table-hover">
+                                        <thead>
+                                            <tr class="text-center">
+                                                <th scope="col">Test</th>
+                                                <th scope="col">Value</th>
+                                                <th scope="col">Range</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var res in ev.Results)
+                                            {
+                                                <tr class="@(res.InNormalRange ? "" : "table-warning")">
+                                                    <td>@res.TestName</td>
+                                                    <td class="text-center">@res.Value</td>
+                                                    <td class="text-center">@res.NormalRange</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                }
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code 
+{
+    [Parameter] public int Id { get; set; }
+
+    [Inject] public IDbContextFactory<PetHealthHistoryContext> DbFactory { get; private set; }
+    [Inject] public NavigationManager NavigationManager { get; private set; }
+
+    private Pet? _pet;
+    private string _searchQuery = string.Empty;
+    private string? _funFact = null;
+    
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await using var context = DbFactory.CreateDbContext();
+            _pet = await context.Pets.FindAsync(Id);
+        
+            if (_pet == null)
+            {
+                NavigationManager.NotFound();
+                return;
+            }
+            
+            _funFact ??= _pet.FunFact();
+            
+            StateHasChanged();
+        }
+    }
+}

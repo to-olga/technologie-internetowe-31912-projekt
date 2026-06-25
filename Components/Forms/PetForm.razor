@@ -1,0 +1,141 @@
+@using Microsoft.EntityFrameworkCore
+@using PetHealthHistory.Data
+
+@if (!string.IsNullOrWhiteSpace(Error))
+{
+    <div class="text-danger">@Error</div>
+}
+<div class="field-row">
+    <div class="field-label">
+        <label for="Name">Name:</label>
+    </div>
+    <div class="field-input">
+        <input id="Name" name="Name" type="text" class="form-control" @bind="Name" required />
+    </div>
+</div>
+<div class="field-row">
+    <div class="field-label">
+        <label for="Kind">Species/Breed:</label>
+    </div>
+    <div class="field-input">
+        <input id="Kind" name="Kind" type="text" class="form-control" @bind="Kind" />
+    </div>
+</div>
+<div class="field-row">
+    <div class="field-label">
+        <label for="Name">Type:</label>
+    </div>
+    <div class="field-input">
+        <select @bind="Type" class="form-select">
+            @foreach (var petType in PetTypes)
+            {
+                <option value="@petType">@petType.GetLabel()</option>
+            }
+        </select>
+    </div>
+</div>
+<div class="field-row">
+    <div class="field-label">
+        <label for="BirthDate">Birth date:</label>
+    </div>
+    <div class="field-input">
+        <input id="BirthDate" name="BirthDate" type="date" class="form-control" format max="@DateTime.Today.ToString("yyyy-MM-dd")" @bind="BirthDate" required />
+    </div>
+</div>
+
+<div class="button-row">
+    <button class="btn btn-outline-secondary" @onclick='() => NavigationManager.NavigateTo(_cancelLink)'>Cancel</button>
+    <button class="btn btn-primary" @onclick="Save">@SaveLabel</button>
+</div>
+
+
+@code 
+{
+    [Parameter] public int? Id { get; set; }
+    [Parameter] public string? Name { get; set; }
+    [Parameter] public string? Kind { get; set; }
+    [Parameter] public PetType Type { get; set; } = PetType.Dog;
+    [Parameter] public DateOnly? BirthDate { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string SaveLabel { get; set; } = "Add";
+
+    [Inject] private IDbContextFactory<PetHealthHistoryContext> DbFactory { get; set; }
+    [Inject] private NavigationManager NavigationManager { get; set; }
+    
+    private static readonly PetType[] PetTypes = Enum.GetValues(typeof(PetType)).Cast<PetType>().OrderBy(t => t.ToString()).ToArray();
+    
+    private string _cancelLink = "/";
+
+    protected override void OnInitialized()
+    {
+        if (Id.HasValue)
+        {
+            _cancelLink = $"/Pet/{Id}";
+        }
+    }
+
+    private async Task Save()
+    {
+        Error = null;
+        Pet? pet;
+        if (string.IsNullOrWhiteSpace(Name))
+        {
+            Error = "Missing name";
+        }
+
+        if (BirthDate == null)
+        {
+            if (Error == null)
+            {
+                Error = "Missing birth date";
+            }
+            else
+            {
+                Error += " and birth date";
+            }
+        }
+        
+        if (Error != null)
+        {
+            return;
+        }
+
+        try
+        {
+            await using var context = DbFactory.CreateDbContext();
+            if (Id.HasValue)
+            {
+                pet = await context.Pets.FindAsync(Id.Value);
+                if (pet == null)
+                {
+                    NavigationManager.NotFound();
+                    return;
+                }
+
+                pet.Name = Name!;
+                pet.Kind = Kind;
+                pet.BirthDate = BirthDate!.Value;
+                pet.PetType = Type;
+            }
+            else
+            {
+                pet = GetNewPetFromType();
+                context.Pets.Add(pet);
+            }
+
+            await context.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            Error = ex.Message;
+            return;
+        }
+
+        NavigationManager.NavigateTo($"/Pet/{pet.Id}");
+    }
+
+    private Pet GetNewPetFromType()
+    {
+        return new Pet { Name = Name!, BirthDate = BirthDate!.Value, Kind = Kind, PetType = Type };
+    }
+}

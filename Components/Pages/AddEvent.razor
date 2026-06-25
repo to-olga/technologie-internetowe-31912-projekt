@@ -1,0 +1,17 @@
+@page "/Pet/{PetId:int}/AddEvent"
+@rendermode InteractiveServer
+@using PetHealthHistory.Components.Forms
+
+<PageTitle>Add Event</PageTitle>
+
+<div class="form-wrapper">
+    <h3>Add Event</h3>
+    <div class="form-container">
+        <EventForm PetId="@PetId" />
+    </div>
+</div>
+
+@code 
+{
+    [Parameter] public int PetId { get; set; }
+}

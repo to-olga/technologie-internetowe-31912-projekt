@@ -1,0 +1,74 @@
+@page "/Event/{Id:int}/Edit"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using PetHealthHistory.Data
+@using PetHealthHistory.Components.Forms
+
+<PageTitle>Edit Event</PageTitle>
+
+<div class="form-wrapper">
+    <h3>Edit Event</h3>
+    @if (_event != null)
+    {
+        <div class="form-container">
+            <EventForm Id="@_event.Id" 
+                       PetId="@_event.PetId"
+                       EventType="@_event.EventType"
+                       Date="@_event.Date"
+                       Doctor="@_event.Doctor"
+                       Clinic="@_event.Clinic"
+                       Description="@_event.Description"
+                       ProcedureName="@_event.ProcedureName"
+                       LabName="@_event.LabName"
+                       OrderedBy="@_event.OrderedBy"
+                       LabResults="_labResultModels"
+                       SaveLabel="Save" />
+        </div>
+    }
+    else
+    {
+        <p>Loading...</p>
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    [Inject] private IDbContextFactory<PetHealthHistoryContext> DbFactory { get; set; }
+    [Inject] private NavigationManager NavigationManager { get; set; }
+
+    private Event? _event;
+    private List<EventForm.LabResultModel>? _labResultModels;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await using var context = DbFactory.CreateDbContext();
+            _event = await context.Events.FindAsync(Id);
+            
+            if (_event == null)
+            {
+                NavigationManager.NotFound();
+                return;
+            }
+            
+            if (_event.EventType == EventType.LabTest)
+            {
+                _labResultModels = _event.Results?.Select(r => new EventForm.LabResultModel
+                {
+                    TestName = r.TestName,
+                    Value = r.Value,
+                    NormalRange = r.NormalRange,
+                    InNormalRange = r.InNormalRange
+                }).ToList();
+            }
+            else
+            {
+                _labResultModels = [];
+            }
+            
+            StateHasChanged();
+        }
+    }
+}

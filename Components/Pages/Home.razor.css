@@ -1,0 +1,7 @@
+a.list-group-item-action {
+    cursor: pointer;
+}
+
+.delete-btn, .edit-btn {
+    float: right;
+}

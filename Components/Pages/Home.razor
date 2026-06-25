@@ -1,0 +1,56 @@
+@page "/"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using PetHealthHistory.Data
+
+<PageTitle>Pets</PageTitle>
+
+<div class="page-header">
+    <h1>Your pets</h1>
+    <button class="btn btn-outline-primary btn-sm" @onclick='() => NavigationManager.NavigateTo("/AddPet")'>＋ Add new Pet</button>
+</div>
+<div class="list-area">
+    @if (_pets == null)
+    {
+        <p>Loading...</p>
+    }
+    else if (_pets.Length > 0)
+    {
+        <div class="list-group">
+            @foreach (var pet in _pets)
+            {
+                <a @onclick='() => NavigationManager.NavigateTo($"/Pet/{pet.Id}")' class="list-group-item list-group-item-action icon-@pet.PetType.ToString().ToLower()">
+                    @pet.Name
+                    <span class="delete-btn action-icon" @onclick='() => NavigationManager.NavigateTo($"/Pet/{pet.Id}/Delete")' @onclick:stopPropagation="true">🗑️</span>
+                    <span class="edit-btn" @onclick='() => NavigationManager.NavigateTo($"/Pet/{pet.Id}/Edit")' @onclick:stopPropagation="true">🛠️</span>
+                </a>
+            }
+        </div>
+    }
+    else
+    {
+        <p>No pets added.</p>
+    }
+</div>
+
+
+
+@code
+{
+    [Inject] private IDbContextFactory<PetHealthHistoryContext> DbFactory { get; set; }
+    [Inject] private NavigationManager NavigationManager { get; set; }
+
+    private Pet[]? _pets;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await using var context = DbFactory.CreateDbContext();
+            // lista zwierząt z bazy danych posortowana wg imienia i daty urodzenia
+            _pets = await context.Pets.OrderBy(p => p.Name).ThenBy(p => p.BirthDate).ToArrayAsync();
+            
+            StateHasChanged();
+        }
+    }
+}
